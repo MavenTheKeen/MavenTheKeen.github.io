@@ -636,6 +636,66 @@
     each(once, function (el) { onceObserver.observe(el); });
   }
 
+  // Record counter
+  // Mirrors the running total on Torontrack's home page: a count of rows and the
+  // rate they arrive, ticked forward every second. It asks the live site first;
+  // if that fails, it counts on from the snapshot written into the page.
+
+  var TALLY_API = "https://torontrack.skynetlab.duckdns.org/api/data";
+  var TALLY_REFRESH_MS = 5 * 60 * 1000;
+
+  function startTally() {
+    var root = document.getElementById("tally");
+    var number = document.getElementById("tally-number");
+    var meta = document.getElementById("tally-meta");
+    if (!root || !number || !meta) return;
+
+    var fmt = new Intl.NumberFormat("en-CA");
+    var day = new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Toronto" });
+    var base = {
+      rows: Number(root.getAttribute("data-rows")),
+      perDay: Number(root.getAttribute("data-per-day")),
+      at: Date.parse(root.getAttribute("data-at")),
+      since: root.getAttribute("data-since")
+    };
+
+    function show() {
+      var seconds = Math.max(0, (Date.now() - base.at) / 1000);
+      number.textContent = fmt.format(Math.floor(base.rows + base.perDay / 86400 * seconds));
+    }
+
+    function describe() {
+      var parts = ["+" + fmt.format(base.perDay) + " a day"];
+      if (base.since) parts.push("collecting since " + day.format(new Date(base.since)));
+      meta.textContent = parts.join(" · ");
+    }
+
+    function refresh() {
+      if (!window.fetch) return;
+      fetch(TALLY_API, { mode: "cors", credentials: "omit" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+          if (!data || typeof data.total_rows !== "number") return;
+          base = {
+            rows: data.total_rows,
+            perDay: data.collected_per_day || 0,
+            at: Date.parse(data.as_of || data.generated_at) || Date.now(),
+            since: data.collecting_since || base.since
+          };
+          describe();
+          show();
+        })
+        .catch(function () { /* keep counting from the snapshot */ });
+    }
+
+    describe();
+    show();
+    refresh();
+    window.setInterval(show, 1000);
+    window.setInterval(refresh, TALLY_REFRESH_MS);
+  }
+
+  startTally();
   startMap();
   startBoard();
   startWait();

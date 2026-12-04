@@ -300,6 +300,41 @@ a {
   color: var(--night);
 }
 
+/* Running total of Torontrack's records. script.js keeps it in step with the live site. */
+.tally {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-top: 2rem;
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-left: 4px solid var(--sun);
+  color: inherit;
+  text-decoration: none;
+}
+
+.tally__number {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: clamp(2rem, 4.5vw, 2.9rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tally__label {
+  font-size: var(--s-1);
+}
+
+.tally__meta {
+  font-size: var(--s-1);
+  color: var(--night-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tally:hover .tally__label,
+.tally:focus-visible .tally__label {
+  text-decoration: underline;
+}
+
 .hero__facts {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
