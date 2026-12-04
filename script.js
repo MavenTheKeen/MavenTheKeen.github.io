@@ -639,7 +639,7 @@
   // Record counter
   // Mirrors the running total on Torontrack's home page: a count of rows and the
   // rate they arrive, ticked forward every second. tally.json is refreshed every
-  // six hours by .github/workflows/tally.yml. The live API is tried too, and wins
+  // 15 minutes by .github/workflows/tally.yml. The live API is tried too, and wins
   // if Torontrack ever allows it (CORS). The page's data-* snapshot is the last resort.
 
   var TALLY_FILE = "tally.json";
