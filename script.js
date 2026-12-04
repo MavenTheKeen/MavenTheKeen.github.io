@@ -638,9 +638,11 @@
 
   // Record counter
   // Mirrors the running total on Torontrack's home page: a count of rows and the
-  // rate they arrive, ticked forward every second. It asks the live site first;
-  // if that fails, it counts on from the snapshot written into the page.
+  // rate they arrive, ticked forward every second. tally.json is refreshed every
+  // six hours by .github/workflows/tally.yml. The live API is tried too, and wins
+  // if Torontrack ever allows it (CORS). The page's data-* snapshot is the last resort.
 
+  var TALLY_FILE = "tally.json";
   var TALLY_API = "https://torontrack.skynetlab.duckdns.org/api/data";
   var TALLY_REFRESH_MS = 5 * 60 * 1000;
 
@@ -670,26 +672,36 @@
       meta.textContent = parts.join(" · ");
     }
 
+    // Take a reading only if it is newer than the one being counted from.
+    function use(rows, perDay, at, since) {
+      if (typeof rows !== "number" || !at || at < base.at) return;
+      base = { rows: rows, perDay: perDay || 0, at: at, since: since || base.since };
+      describe();
+      show();
+    }
+
+    function get(url, options) {
+      return fetch(url, options).then(function (response) { return response.ok ? response.json() : null; });
+    }
+
     function refresh() {
       if (!window.fetch) return;
-      fetch(TALLY_API, { mode: "cors", credentials: "omit" })
-        .then(function (response) { return response.ok ? response.json() : null; })
-        .then(function (data) {
-          if (!data || typeof data.total_rows !== "number") return;
-          base = {
-            rows: data.total_rows,
-            perDay: data.collected_per_day || 0,
-            at: Date.parse(data.as_of || data.generated_at) || Date.now(),
-            since: data.collecting_since || base.since
-          };
-          describe();
-          show();
+      get(TALLY_API, { mode: "cors", credentials: "omit" })
+        .then(function (d) {
+          if (d) use(d.total_rows, d.collected_per_day, Date.parse(d.as_of || d.generated_at), d.collecting_since);
         })
-        .catch(function () { /* keep counting from the snapshot */ });
+        .catch(function () { /* blocked or down: keep counting */ });
     }
 
     describe();
     show();
+    if (window.fetch) {
+      get(TALLY_FILE, { cache: "no-cache" })
+        .then(function (t) {
+          if (t) use(t.rows, t.per_day, Date.parse(t.at), t.since);
+        })
+        .catch(function () {});
+    }
     refresh();
     window.setInterval(show, 1000);
     window.setInterval(refresh, TALLY_REFRESH_MS);
